@@ -1,0 +1,28 @@
+name: CI (Linux / macOS / Windows)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test-and-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run unit tests and 7-scenario simulation audit
+        run: cargo test --locked || cargo test
+      - name: Run CLI simulation check
+        run: cargo run -- simulate
+      - name: Build release binary
+        run: cargo build --release

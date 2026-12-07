@@ -1,0 +1,129 @@
+name: Release Cross-Platform Binaries
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-musl
+            archive: tar.gz
+            rustflags: ""
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            archive: tar.gz
+            rustflags: ""
+          - name: macos-x86_64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            archive: tar.gz
+            rustflags: ""
+          - name: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: zip
+            rustflags: "-C target-feature=+crt-static"
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install musl-tools for static Linux build
+        if: matrix.target == 'x86_64-unknown-linux-musl'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Run unit tests on host
+        run: cargo test
+
+      - name: Build release binary
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Package Unix tarball
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          PKG="netscope-${TAG}-${{ matrix.name }}"
+          mkdir -p "dist/${PKG}"
+          cp "target/${{ matrix.target }}/release/netscope" "dist/${PKG}/netscope"
+          chmod +x "dist/${PKG}/netscope"
+          cp README.md LICENSE "dist/${PKG}/"
+          tar -C dist -czf "${PKG}.tar.gz" "${PKG}"
+
+      - name: Package Windows zip
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $TAG = $env:GITHUB_REF_NAME
+          $PKG = "netscope-$TAG-${{ matrix.name }}"
+          New-Item -ItemType Directory -Force -Path "dist/$PKG" | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/netscope.exe" "dist/$PKG/netscope.exe"
+          Copy-Item "README.md", "LICENSE" "dist/$PKG/"
+          Compress-Archive -Path "dist/$PKG/*" -DestinationPath "$PKG.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.name }}
+          path: |
+            netscope-*.tar.gz
+            netscope-*.zip
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd artifacts
+          sha256sum netscope-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/netscope-*
+            artifacts/SHA256SUMS.txt
+          body: |
+            ## NetScope ${{ github.ref_name }} 开箱即用跨三平台安装包
+
+            零外部运行时依赖（Linux 采用 `musl` 静态链接、Windows 启用 `+crt-static` 静态 CRT、macOS 分别提供 Apple Silicon `arm64` 与 Intel `x86_64`）。下载解压即可直接运行：
+
+            - **macOS (Apple Silicon M1–M4)**：`netscope-${{ github.ref_name }}-macos-arm64.tar.gz`
+            - **macOS (Intel)**：`netscope-${{ github.ref_name }}-macos-x86_64.tar.gz`
+            - **Linux (x86_64 静态无依赖)**：`netscope-${{ github.ref_name }}-linux-x86_64.tar.gz`
+            - **Windows (64位 静态无 DLL 依赖)**：`netscope-${{ github.ref_name }}-windows-x86_64.zip`
+
+            ### 快速启动
+            ```bash
+            # 启动「一键诊断 + 专业模式」本地 Web 控制台（默认 http://127.0.0.1:8097）
+            ./netscope serve
+
+            # 命令行单次体检 / 深度压测 / 7 场景仿真校验
+            ./netscope scan
+            ./netscope scan --deep
+            ./netscope simulate
+            ```

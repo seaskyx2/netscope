@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>NetScope · 网络医生与全栈拓扑诊断中心</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg2: #131c31;
+      --card: #17223b;
+      --border: #263554;
+      --tx: #f1f5f9;
+      --tx2: #94a3b8;
+      --tx3: #64748b;
+      --pri: #38bdf8;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+      --info: #818cf8;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f1f5f9;
+        --bg2: #e2e8f0;
+        --card: #ffffff;
+        --border: #cbd5e1;
+        --tx: #0f172a;
+        --tx2: #475569;
+        --tx3: #64748b;
+        --pri: #0284c7;
+        --ok: #059669;
+        --warn: #d97706;
+        --err: #dc2626;
+        --info: #4f46e5;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--tx);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      font-size: 14px; line-height: 1.55;
+    }
+    .container { max-width: 1280px; margin: 0 auto; padding: 16px; padding-bottom: 84px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
+    }
+    .brand h1 { margin: 0; font-size: 20px; font-weight: 750; display: flex; align-items: center; gap: 8px; }
+    .brand small { color: var(--tx2); font-size: 12px; font-weight: 400; display: block; margin-top: 2px; }
+
+    .mode-pill {
+      display: inline-flex; background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 999px; padding: 3px; gap: 3px;
+    }
+    .mode-btn {
+      border: none; background: transparent; color: var(--tx2); padding: 6px 14px;
+      border-radius: 999px; font-size: 13px; font-weight: 650; cursor: pointer; transition: 0.15s;
+    }
+    .mode-btn.active { background: var(--pri); color: #08111f; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button {
+      cursor: pointer; border: 1px solid var(--border); background: var(--card); color: var(--tx);
+      padding: 7px 13px; border-radius: 8px; font-size: 13px; font-weight: 600; transition: 0.15s;
+    }
+    button:hover:not(:disabled) { border-color: var(--pri); }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    .btn-pri { background: var(--pri); color: #09111e; border-color: var(--pri); }
+    .btn-ok { background: var(--ok); color: #052016; border-color: var(--ok); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    /* One-click Mode Hero */
+    .hero {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 20px; margin-bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px;
+    }
+    .ring-wrap { position: relative; width: 108px; height: 108px; flex-shrink: 0; }
+    .ring-center {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center;
+    }
+    .ring-score { font-size: 28px; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; }
+    .ring-grade { font-size: 11px; color: var(--tx2); margin-top: 3px; }
+    .hero-body { flex: 1; min-width: 240px; }
+    .hero-verdict { font-size: 18px; font-weight: 750; margin: 0 0 6px; }
+    .hero-meta { font-size: 12.5px; color: var(--tx2); margin-bottom: 12px; }
+    .hero-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    /* Before/After Card */
+    .diff-card {
+      background: rgba(52,211,153,0.08); border: 1px solid rgba(52,211,153,0.35);
+      border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;
+    }
+    .diff-grid { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; font-size: 13px; }
+    .diff-stat { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+
+    /* Scene Grid */
+    .scene-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .scene-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .scene-card.good { border-top: 3px solid var(--ok); }
+    .scene-card.warn { border-top: 3px solid var(--warn); }
+    .scene-card.bad { border-top: 3px solid var(--err); }
+    .scene-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .scene-title { font-weight: 700; font-size: 14.5px; }
+    .scene-badge { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--bg2); }
+    .scene-sum { font-size: 12.5px; color: var(--tx2); }
+
+    /* Action Steps List in Easy Mode */
+    .step-card {
+      background: var(--bg2); border: 1px solid var(--border); border-left: 4px solid var(--warn);
+      border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;
+    }
+    .step-card.critical { border-left-color: var(--err); }
+    .step-card.pass { border-left-color: var(--ok); }
+    .step-list { margin: 8px 0 0; padding-left: 20px; font-size: 13px; color: var(--tx2); }
+    .step-list li { margin-bottom: 4px; }
+
+    /* Pro Mode Tabs & KPIs */
+    .tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 16px; padding-bottom: 4px; }
+    .tab { padding: 7px 14px; border-radius: 7px; white-space: nowrap; color: var(--tx2); background: transparent; border: 1px solid transparent; }
+    .tab.active { background: var(--card); color: var(--pri); border-color: var(--border); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .kpi .k-label { font-size: 12px; color: var(--tx2); }
+    .kpi .k-val { font-size: 19px; font-weight: 750; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .kpi .k-sub { font-size: 12px; color: var(--tx3); margin-top: 2px; }
+
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    .panel h2 { margin: 0 0 12px; font-size: 15px; font-weight: 650; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .svg-wrap { width: 100%; overflow-x: auto; }
+    .node-g { cursor: pointer; transition: filter 0.15s; }
+    .node-g:hover { filter: brightness(1.08); }
+    .dash-anim { stroke-dasharray: 6 4; animation: flow 16s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -120; } }
+
+    .drawer { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-top: 12px; font-size: 13px; }
+    .kv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px 16px; margin-top: 8px; }
+    .kv-item { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed var(--border); padding: 3px 0; }
+    .kv-k { color: var(--tx2); }
+    .kv-v { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; word-break: break-all; }
+
+    .finding { border-left: 4px solid var(--info); background: var(--bg2); border-radius: 6px; padding: 11px 14px; margin-bottom: 10px; }
+    .finding.critical { border-left-color: var(--err); }
+    .finding.warning { border-left-color: var(--warn); }
+    .finding.pass { border-left-color: var(--ok); }
+    .f-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 650; margin-bottom: 4px; }
+    .badge { font-size: 11px; padding: 1px 7px; border-radius: 4px; font-weight: 700; }
+    .b-critical { background: rgba(248,113,113,0.18); color: var(--err); }
+    .b-warning { background: rgba(251,191,36,0.18); color: var(--warn); }
+    .b-pass { background: rgba(52,211,153,0.18); color: var(--ok); }
+    .b-info { background: rgba(129,140,248,0.18); color: var(--info); }
+    .f-meta { font-size: 12px; color: var(--tx2); margin: 3px 0; }
+    .f-rec { font-size: 12.5px; color: var(--pri); margin-top: 5px; font-weight: 500; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+    th { color: var(--tx2); font-weight: 600; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+    .chip { padding: 5px 11px; border-radius: 99px; font-size: 12px; background: var(--bg2); border: 1px solid var(--border); cursor: pointer; }
+    .chip.sel { background: var(--pri); color: #08111f; border-color: var(--pri); font-weight: 700; }
+    .meter-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0; }
+    .meter { background: var(--bg2); border-radius: 8px; padding: 12px; text-align: center; border: 1px solid var(--border); }
+    .meter .m-num { font-size: 24px; font-weight: 800; color: var(--pri); font-variant-numeric: tabular-nums; }
+
+    /* Deep Bandwidth Battle Report & Quick Mode Tip */
+    .bw-card {
+      background: linear-gradient(135deg, rgba(56,189,248,0.08), rgba(52,211,153,0.06));
+      border: 1px solid rgba(56,189,248,0.35); border-radius: 12px; padding: 15px 18px; margin-bottom: 16px;
+    }
+    .bw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+    .bw-stat { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; }
+    .bw-stat .b-lbl { font-size: 11.5px; color: var(--tx2); }
+    .bw-stat .b-num { font-size: 20px; font-weight: 800; color: var(--pri); font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .bw-stat .b-sub { font-size: 11px; color: var(--tx3); margin-top: 2px; }
+    .bw-bars { display: flex; align-items: flex-end; gap: 6px; height: 42px; margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border); }
+    .bw-bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; height: 100%; justify-content: flex-end; }
+    .bw-bar { width: 100%; max-width: 34px; border-radius: 3px 3px 0 0; background: var(--pri); min-height: 4px; }
+    .bw-bar-txt { font-size: 10px; color: var(--tx2); font-family: ui-monospace, Menlo, monospace; }
+    .quick-banner {
+      background: var(--bg2); border: 1px dashed var(--border); border-radius: 10px;
+      padding: 10px 14px; margin-bottom: 16px; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--tx2);
+    }
+
+    /* Info Fold in Easy Mode */
+    details.info-fold { margin-top: 10px; background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+    details.info-fold summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--tx2); user-select: none; }
+
+    /* Pro Mode OSI Health Strip & Findings Banner */
+    .osi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin-bottom: 12px; }
+    .osi-pill {
+      background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--ok);
+      border-radius: 8px; padding: 9px 11px; cursor: pointer; transition: 0.15s;
+    }
+    .osi-pill:hover { border-color: var(--pri); transform: translateY(-1px); }
+    .osi-pill.warn { border-left-color: var(--warn); }
+    .osi-pill.bad { border-left-color: var(--err); }
+    .osi-pill.idle { border-left-color: var(--tx3); }
+    .osi-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; }
+    .osi-val { font-size: 12px; color: var(--tx2); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pro-banner {
+      border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 10px; font-size: 13px;
+      background: rgba(52,211,153,0.08); border: 1px solid rgba(52,211,153,0.35);
+    }
+    .pro-banner.warn { background: rgba(251,191,36,0.08); border-color: rgba(251,191,36,0.4); }
+    .pro-banner.bad { background: rgba(248,113,113,0.10); border-color: rgba(248,113,113,0.45); }
+    .node-g.selected rect { stroke-width: 3; filter: drop-shadow(0 0 8px rgba(56,189,248,0.45)); }
+    .pill-click { cursor: pointer; transition: 0.15s; }
+    .pill-click:hover { border-color: var(--pri) !important; transform: translateY(-1px); }
+    .pill-click.active { box-shadow: 0 0 0 2px var(--pri); }
+    .drawer.flash { animation: drwFlash 0.6s ease; }
+    @keyframes drwFlash { 0% { border-color: var(--pri); box-shadow: 0 0 0 2px rgba(56,189,248,0.35); } 100% { border-color: var(--border); box-shadow: none; } }
+
+    /* Progressive Disclosure Accordions for Pro Mode Full Data */
+    details.pro-acc {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      margin-bottom: 12px; overflow: hidden;
+    }
+    details.pro-acc > summary {
+      list-style: none; cursor: pointer; padding: 13px 16px; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 8px; font-size: 14.5px; font-weight: 700;
+      user-select: none; background: var(--card); transition: background 0.15s;
+    }
+    details.pro-acc > summary::-webkit-details-marker { display: none; }
+    details.pro-acc > summary:hover { background: rgba(56,189,248,0.05); }
+    details.pro-acc[open] > summary { border-bottom: 1px solid var(--border); }
+    .acc-left { display: flex; align-items: center; gap: 8px; }
+    .acc-arrow { display: inline-block; transition: transform 0.15s; color: var(--tx2); font-size: 12px; }
+    details.pro-acc[open] .acc-arrow { transform: rotate(90deg); color: var(--pri); }
+    .acc-meta { font-size: 12px; font-weight: 500; color: var(--tx2); }
+    .acc-body { padding: 14px 16px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>🛰️ NetScope <span class="badge b-info">V1.0</span></h1>
+        <small id="hdr-sub">加载网络快照中…</small>
+      </div>
+      <div class="mode-pill">
+        <button id="m-easy" class="mode-btn active" onclick="setUiMode('easy')">✨ 一键诊断</button>
+        <button id="m-pro" class="mode-btn" onclick="setUiMode('pro')">🔬 专业模式</button>
+      </div>
+    </header>
+
+    <!-- ==================== MODE A: ONE-CLICK EASY MODE ==================== -->
+    <div id="ui-easy">
+      <div class="hero">
+        <div class="ring-wrap">
+          <svg viewBox="0 0 100 100" style="width:100%;height:100%;transform:rotate(-90deg);">
+            <circle cx="50" cy="50" r="42" fill="none" stroke="var(--bg2)" stroke-width="9"/>
+            <circle id="hero-ring" cx="50" cy="50" r="42" fill="none" stroke="var(--ok)" stroke-width="9"
+                    stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264" style="transition:stroke-dashoffset .5s ease"/>
+          </svg>
+          <div class="ring-center">
+            <div class="ring-score" id="easy-score">—</div>
+            <div class="ring-grade" id="easy-grade">等待体检</div>
+          </div>
+        </div>
+        <div class="hero-body">
+          <h2 class="hero-verdict" id="easy-verdict">正在读取当前网络状态…</h2>
+          <div class="hero-meta" id="easy-meta">自动识别路由拓扑、网线降速、Wi-Fi 干扰、DNS 黑洞与宽带抗卡顿能力</div>
+          <div class="hero-btns">
+            <button id="e-btn-quick" onclick="triggerScan('quick')">⚡ 一键快速体检 (3秒)</button>
+            <button id="e-btn-deep" class="btn-pri" onclick="triggerScan('deep')">🚀 一键全能测速体检 (18秒)</button>
+            <button onclick="openMobileRoomFromEasy()">📱 测全屋各房间 Wi-Fi</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Before / After Comparison Card -->
+      <div id="easy-diff-card" class="diff-card hidden">
+        <div style="font-weight:750;font-size:14px;">📈 修复前后对比战报 <small id="diff-time" style="color:var(--tx2);font-weight:400;"></small></div>
+        <div class="diff-grid" id="diff-body"></div>
+      </div>
+
+      <!-- Deep Bandwidth Result Card OR Quick Mode Gap Notice -->
+      <div id="easy-bw-card" class="bw-card hidden"></div>
+      <div id="easy-quick-note" class="quick-banner hidden">
+        <span>⚡ 当前展示的是 <strong>3 秒快速体检</strong>（已查拓扑/无线干扰/DNS/IPv6，<b>尚未实测外网下载上传峰值与满载抗卡顿</b>）</span>
+        <button class="btn-pri btn-sm" onclick="triggerScan('deep')">🚀 立即跑 18 秒全能测速</button>
+      </div>
+
+      <!-- 4 Lifestyle Scene Cards -->
+      <div class="scene-grid" id="easy-scenes"></div>
+
+      <!-- Plain-Language Fix Checklist -->
+      <div class="panel">
+        <h2>
+          <span>🛠️ 检查结论与处理指引（照做就行）</span>
+          <button id="e-btn-retest" class="btn-ok btn-sm" onclick="triggerScan('deep')">✅ 我已处理完 ➔ 立刻复测对比效果</button>
+        </h2>
+        <div id="easy-steps"></div>
+      </div>
+
+      <!-- Simple Device Overview & Mobile Link -->
+      <div class="panel">
+        <h2>
+          <span>🏠 已发现的网络骨架与终端 <small style="color:var(--tx2);font-weight:400;font-size:12px;">（点击任意卡片查看明细）</small></span>
+          <button class="btn-sm" onclick="copyCurrentUrl()">📋 复制地址到手机浏览器测死角</button>
+        </h2>
+        <div id="easy-devices" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+        <div id="easy-node-detail" class="drawer hidden"></div>
+        <div id="copy-tip" style="font-size:12px;color:var(--ok);margin-top:6px;"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODE B: PROFESSIONAL MODE ==================== -->
+    <div id="ui-pro" class="hidden">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+        <div class="tabs" style="margin-bottom:0;">
+          <button class="tab active" data-tab="topo" onclick="switchTab('topo')">🗺️ 全参数交互拓扑</button>
+          <button class="tab" data-tab="diag" onclick="switchTab('diag')">🩺 L1–L7 故障证据链 (<span id="cnt-issues">0</span>)</button>
+          <button class="tab" data-tab="hops" onclick="switchTab('hops')">📊 底层全量数据台账</button>
+          <button class="tab" data-tab="room" onclick="switchTab('room')">📱 多房间测速与历史趋势</button>
+        </div>
+        <div class="actions">
+          <button id="p-btn-quick" class="btn-sm" onclick="triggerScan('quick')">⚡ 快速扫描</button>
+          <button id="p-btn-deep" class="btn-pri btn-sm" onclick="triggerScan('deep')">🔥 全链路压测</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="k-label">网络健康评分</div>
+          <div class="k-val" id="kpi-score">—</div>
+          <div class="k-sub" id="kpi-mode">—</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">主无线 / 物理层</div>
+          <div class="k-val" id="kpi-wifi">—</div>
+          <div class="k-sub" id="kpi-wifi-sub">—</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">NAT 结构 & Path MTU</div>
+          <div class="k-val" id="kpi-nat">—</div>
+          <div class="k-sub" id="kpi-pmtu">—</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">IPv6 双栈 & 首选 DNS</div>
+          <div class="k-val" id="kpi-v6">—</div>
+          <div class="k-sub" id="kpi-dns">—</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">外网实测峰值 & 抗卡顿</div>
+          <div class="k-val" id="kpi-bw">未跑深度压测</div>
+          <div class="k-sub" id="kpi-bloat">点击「全链路压测」获取</div>
+        </div>
+      </div>
+
+      <!-- OSI 5-Layer Health Radar Strip & Top Summary Banner -->
+      <div id="pro-osi-strip" class="osi-strip"></div>
+      <div id="pro-findings-banner" class="pro-banner"></div>
+
+      <!-- TAB 1: TOPOLOGY -->
+      <div id="view-topo">
+        <div id="pro-bw-strip" class="bw-card hidden"></div>
+        <div class="panel">
+          <h2>
+            <span>自动发现全参数拓扑图（点击节点查看底层详情）</span>
+            <span class="actions">
+              <button class="btn-sm" onclick="exportTopoSvg()">⬇️ 导出高清 SVG 拓扑图</button>
+              <button class="btn-sm" onclick="window.open('/api/export/json','_blank')">⬇️ 导出完整 JSON 报告</button>
+            </span>
+          </h2>
+          <div class="svg-wrap">
+            <svg id="topo-svg" viewBox="0 0 1220 520" style="width:100%;height:auto;min-width:780px;display:block;"></svg>
+          </div>
+          <div class="drawer" id="node-drawer">
+            <strong id="drw-title">💡 正在加载核心节点底层参数…</strong>
+            <div id="drw-kv" class="kv-grid"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: DIAGNOSTICS -->
+      <div id="view-diag" class="hidden">
+        <div class="panel">
+          <h2>L1–L7 全栈底层规则诊断证据链</h2>
+          <div id="findings-list"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: FULL STACK COLLAPSIBLE AUDIT DRAWERS -->
+      <div id="view-hops" class="hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <span style="font-size:12.5px;color:var(--tx2);">💡 全部采集指标默认收起摘要，点击任意条目即可展开完整台账：</span>
+          <span class="actions">
+            <button class="btn-sm" onclick="toggleAllAccordions(true)">📂 全部展开</button>
+            <button class="btn-sm" onclick="toggleAllAccordions(false)">📁 全部收起</button>
+          </span>
+        </div>
+
+        <details class="pro-acc" id="acc-hops" open>
+          <summary>
+            <span class="acc-left"><span class="acc-arrow">▶</span><span>📊 逐跳延迟与满载 Bufferbloat 差分矩阵</span></span>
+            <span class="acc-meta" id="meta-hops">—</span>
+          </summary>
+          <div class="acc-body">
+            <div id="bw-sources-tip" style="color:var(--tx2);font-size:12px;margin-bottom:8px;"></div>
+            <div class="svg-wrap">
+              <table>
+                <thead>
+                  <tr><th>跳序</th><th>节点 / 角色</th><th>IP 地址</th><th>空载 Min/Avg/P95</th><th>下载满载 Avg/P95</th><th>上传满载 Avg/P95</th><th>丢包诊断</th></tr>
+                </thead>
+                <tbody id="tb-hops"></tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+
+        <details class="pro-acc" id="acc-neighbors">
+          <summary>
+            <span class="acc-left"><span class="acc-arrow">▶</span><span>💻 局域网全部活跃设备台账 (ARP/NDP/OUI/指纹)</span></span>
+            <span class="acc-meta" id="meta-neighbors">—</span>
+          </summary>
+          <div class="acc-body">
+            <div class="svg-wrap">
+              <table>
+                <thead>
+                  <tr><th>IP 地址</th><th>拓扑角色</th><th>设备名称 / 硬件厂商</th><th>MAC 地址</th><th>接口</th><th>ARP 状态</th><th>实测 RTT</th><th>扩展特征 (固件/BSSID聚类)</th></tr>
+                </thead>
+                <tbody id="tb-neighbors"></tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+
+        <details class="pro-acc" id="acc-nics">
+          <summary>
+            <span class="acc-left"><span class="acc-arrow">▶</span><span>🔌 本机网卡物理协商、MTU、累计流量与 IPv6 前缀探活</span></span>
+            <span class="acc-meta" id="meta-nics">—</span>
+          </summary>
+          <div class="acc-body">
+            <div class="svg-wrap">
+              <table>
+                <thead>
+                  <tr><th>接口名</th><th>类型</th><th>MAC / 厂商</th><th>物理速率 / MTU / EEE</th><th>IPv4 / IPv6 地址</th><th>累计流量 (收 / 发)</th><th>CRC / 错包 / 丢包</th></tr>
+                </thead>
+                <tbody id="tb-nics"></tbody>
+              </table>
+            </div>
+            <div id="v6-checks" style="margin-top:12px;font-size:12.5px;color:var(--tx2);"></div>
+          </div>
+        </details>
+
+        <details class="pro-acc" id="acc-wifi">
+          <summary>
+            <span class="acc-left"><span class="acc-arrow">▶</span><span>📡 无线物理层高级参数、同频干扰与周边 BSSID 频谱</span></span>
+            <span class="acc-meta" id="meta-wifi">—</span>
+          </summary>
+          <div class="acc-body">
+            <div id="wifi-adv-kv" class="kv-grid" style="margin-bottom:12px;background:var(--bg2);padding:10px 12px;border-radius:8px;border:1px solid var(--border);"></div>
+            <div id="wifi-conflicts-box" style="margin-bottom:12px;"></div>
+            <div class="svg-wrap">
+              <table>
+                <thead>
+                  <tr><th>SSID</th><th>BSSID</th><th>硬件厂商 (OUI)</th><th>信道 / 频宽</th><th>信号强度</th><th>安全协议</th><th>归属</th></tr>
+                </thead>
+                <tbody id="tb-bss"></tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+
+        <details class="pro-acc" id="acc-routes">
+          <summary>
+            <span class="acc-left"><span class="acc-arrow">▶</span><span>🧭 本机 IPv4 & IPv6 策略路由表</span></span>
+            <span class="acc-meta" id="meta-routes">—</span>
+          </summary>
+          <div class="acc-body">
+            <div class="svg-wrap">
+              <table>
+                <thead>
+                  <tr><th>协议栈</th><th>目标网段</th><th>下一跳网关</th><th>出站接口</th><th>跃点数 (Metric)</th><th>来源协议</th></tr>
+                </thead>
+                <tbody id="tb-routes"></tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+
+        <details class="pro-acc" id="acc-dns">
+          <summary>
+            <span class="acc-left"><span class="acc-arrow">▶</span><span>🔍 DNS 解析审计 (延迟 / 超时率 / FakeIP / AAAA)</span></span>
+            <span class="acc-meta" id="meta-dns">—</span>
+          </summary>
+          <div class="acc-body">
+            <div class="svg-wrap">
+              <table>
+                <thead>
+                  <tr><th>DNS 服务器</th><th>来源</th><th>平均耗时</th><th>最大耗时</th><th>超时率</th><th>AAAA支持</th><th>样本解析 / FakeIP</th></tr>
+                </thead>
+                <tbody id="tb-dns"></tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+
+        <details class="pro-acc" id="acc-stack">
+          <summary>
+            <span class="acc-left"><span class="acc-arrow">▶</span><span>🛡️ NAT / STUN 穿透、代理进程、容器网桥与内核网络栈审计</span></span>
+            <span class="acc-meta" id="meta-stack">—</span>
+          </summary>
+          <div class="acc-body">
+            <div id="stack-audit-kv" class="kv-grid"></div>
+          </div>
+        </details>
+      </div>
+
+      <!-- TAB 4: MULTI-ROOM SPEEDTEST & HISTORY -->
+      <div id="view-room" class="hidden">
+        <div id="room-mount"></div>
+        <div class="panel">
+          <h2>历史体检趋势（最近 30 次）</h2>
+          <div class="svg-wrap">
+            <table>
+              <thead>
+                <tr><th>时间</th><th>模式</th><th>评分</th><th>外网下载峰值</th><th>外网上行峰值</th><th>满载延迟增量</th><th>隐患数</th></tr>
+              </thead>
+              <tbody id="tb-history"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reusable Room Speedtest Panel (moved cleanly between Easy modal/tab and Pro tab4) -->
+    <div id="room-panel-template" class="panel hidden">
+      <h2>
+        <span>📱 手机/电脑多房间走位内网压测（直连主控节点）</span>
+        <button id="btn-back-easy" class="btn-sm hidden" onclick="closeMobileRoomBackToEasy()">⬅ 返回一键诊断</button>
+      </h2>
+      <div style="color:var(--tx2);font-size:13px;">拿着手机、iPad 或笔记本走到任意房间，选好位置标签后点击开始，即可实测该点位与主机之间的千兆/2.5G 内网极限、全双工双向并发对称度与空口抖动：</div>
+      <div class="chips" id="room-chips">
+        <span class="chip sel" onclick="pickRoom(this,'书房桌面')">书房桌面</span>
+        <span class="chip" onclick="pickRoom(this,'一楼客厅')">一楼客厅</span>
+        <span class="chip" onclick="pickRoom(this,'主卧')">主卧</span>
+        <span class="chip" onclick="pickRoom(this,'次卧')">次卧</span>
+        <span class="chip" onclick="pickRoom(this,'餐厅/厨房')">餐厅/厨房</span>
+        <span class="chip" onclick="pickRoom(this,'卫生间死角')">卫生间死角</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <input id="room-input" value="书房桌面" style="background:var(--bg2);color:var(--tx);border:1px solid var(--border);padding:7px 12px;border-radius:7px;font-size:13px;" placeholder="输入房间/点位名称" />
+        <button id="btn-room-run" class="btn-ok" onclick="runRoomSpeedtest()">🚀 开始当前点位内网压测 (约9秒)</button>
+        <span id="room-status" style="font-size:12.5px;color:var(--tx2);"></span>
+      </div>
+
+      <div class="meter-row">
+        <div class="meter"><div class="k-label">内网延迟 / 抖动</div><div class="m-num" id="rm-ping">—</div><div class="k-sub">ms (Ping / Jitter)</div></div>
+        <div class="meter"><div class="k-label">内网下行速率</div><div class="m-num" id="rm-dl">—</div><div class="k-sub">Mbps (主机 ➔ 本设备)</div></div>
+        <div class="meter"><div class="k-label">内网上行速率</div><div class="m-num" id="rm-ul">—</div><div class="k-sub">Mbps (本设备 ➔ 主机)</div></div>
+        <div class="meter"><div class="k-label">双向全双工并发</div><div class="m-num" id="rm-bidir">—</div><div class="k-sub" id="rm-sym">对称度 —</div></div>
+      </div>
+
+      <h2 style="margin-top:18px;">全屋各房间实测排行榜</h2>
+      <div class="svg-wrap">
+        <table>
+          <thead>
+            <tr><th>时间</th><th>房间点位</th><th>终端 IP / 设备</th><th>下行 Mbps</th><th>上行 Mbps</th><th>双向并发 (下+上)</th><th>对称比</th><th>延迟 / 抖动</th></tr>
+          </thead>
+          <tbody id="tb-rooms"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let snap = null;
+    let uiMode = localStorage.getItem('netscope_ui_mode') || 'easy';
+
+    function setUiMode(mode) {
+      uiMode = mode;
+      localStorage.setItem('netscope_ui_mode', mode);
+      document.getElementById('m-easy').classList.toggle('active', mode === 'easy');
+      document.getElementById('m-pro').classList.toggle('active', mode === 'pro');
+      document.getElementById('ui-easy').classList.toggle('hidden', mode !== 'easy');
+      document.getElementById('ui-pro').classList.toggle('hidden', mode !== 'pro');
+
+      const rp = document.getElementById('room-panel-template');
+      if (mode === 'pro') {
+        document.getElementById('btn-back-easy').classList.add('hidden');
+        rp.classList.remove('hidden');
+        document.getElementById('room-mount').appendChild(rp);
+      } else {
+        rp.classList.add('hidden');
+      }
+    }
+
+    function openMobileRoomFromEasy() {
+      const rp = document.getElementById('room-panel-template');
+      document.getElementById('btn-back-easy').classList.remove('hidden');
+      rp.classList.remove('hidden');
+      document.getElementById('ui-easy').prepend(rp);
+      rp.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function closeMobileRoomBackToEasy() {
+      document.getElementById('room-panel-template').classList.add('hidden');
+    }
+
+    function switchTab(name) {
+      ['topo', 'diag', 'hops', 'room'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== name);
+      });
+      document.querySelectorAll('.tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.tab === name);
+      });
+    }
+
+    function statusColor(st) {
+      if (st === 'critical' || st === 'bad') return 'var(--err)';
+      if (st === 'warning' || st === 'warn') return 'var(--warn)';
+      if (st === 'healthy' || st === 'pass' || st === 'good') return 'var(--ok)';
+      return 'var(--pri)';
+    }
+
+    async function loadSnapshot() {
+      try {
+        const r = await fetch('/api/snapshot');
+        if (r.ok) {
+          snap = await r.json();
+          renderAll();
+        }
+      } catch (e) { console.error(e); }
+    }
+
+    async function triggerScan(mode) {
+      const btns = ['e-btn-quick','e-btn-deep','e-btn-retest','p-btn-quick','p-btn-deep']
+        .map(id => document.getElementById(id)).filter(Boolean);
+      btns.forEach(b => b.disabled = true);
+      const deep = mode === 'deep';
+      const eDeep = document.getElementById('e-btn-deep');
+      const pDeep = document.getElementById('p-btn-deep');
+      const eQuick = document.getElementById('e-btn-quick');
+      if (deep) { eDeep.textContent = '⏳ 正在逐跳压测带宽与抗卡顿…'; pDeep.textContent = '⏳ 压测中…'; }
+      else { eQuick.textContent = '⏳ 正在快速巡检…'; }
+
+      try {
+        const r = await fetch('/api/scan?mode=' + mode, {
+          method: 'POST',
+          headers: { 'X-NetScope-CSRF': '1' }
+        });
+        if (r.ok) {
+          snap = await r.json();
+          renderAll();
+        } else if (r.status === 409) {
+          alert('另一项网络扫描正在进行中，请稍候几秒再试');
+        } else {
+          alert('体检请求失败 (HTTP ' + r.status + ')');
+        }
+      } catch (e) {
+        alert('连接 NetScope 服务失败，请检查服务是否运行');
+      } finally {
+        btns.forEach(b => b.disabled = false);
+        eQuick.textContent = '⚡ 一键快速体检 (3秒)';
+        eDeep.textContent = '🚀 一键全能测速体检 (18秒)';
+        pDeep.textContent = '🔥 全链路压测';
+      }
+    }
+
+    function renderAll() {
+      if (!snap) return;
+      document.getElementById('hdr-sub').textContent =
+        `${snap.host.hostname} (${snap.host.os}) · 更新于 ${snap.timestamp}`;
+
+      renderEasyMode(snap);
+      renderProMode(snap);
+      renderRooms(snap.room_records || []);
+    }
+
+    function renderEasyMode(s) {
+      const sc = s.health_score;
+      const col = sc >= 85 ? 'var(--ok)' : (sc >= 68 ? 'var(--warn)' : 'var(--err)');
+      const ring = document.getElementById('hero-ring');
+      ring.style.stroke = col;
+      ring.style.strokeDashoffset = (264 - (264 * sc / 100)).toFixed(1);
+      document.getElementById('easy-score').textContent = sc;
+      document.getElementById('easy-score').style.color = col;
+      document.getElementById('easy-grade').textContent = s.health_grade;
+      document.getElementById('easy-verdict').textContent = s.headline_verdict || '诊断完成';
+      document.getElementById('easy-meta').textContent =
+        `${s.mode === 'deep' ? '本次包含完整外网压测与抗卡顿评估' : '当前为快速无感巡检（点「一键全能测速体检」可测出真实宽带兆数）'} · 共发现 ${(s.neighbors || []).length} 台设备`;
+
+      // Before / After Comparison Card
+      const diffBox = document.getElementById('easy-diff-card');
+      const d = s.previous_comparison;
+      if (d && (d.score_delta !== 0 || d.resolved_titles.length > 0 || (d.dl_before_mbps && d.dl_after_mbps))) {
+        diffBox.classList.remove('hidden');
+        document.getElementById('diff-time').textContent = `对比上次体检 (${d.prev_timestamp})`;
+        const sign = d.score_delta > 0 ? `+${d.score_delta}` : `${d.score_delta}`;
+        let items = `<div class="diff-stat">健康评分：<strong style="color:${d.score_delta >= 0 ? 'var(--ok)' : 'var(--err)'}">${sign} 分</strong></div>`;
+        if (d.dl_before_mbps != null && d.dl_after_mbps != null) {
+          items += `<div class="diff-stat">外网下载：${d.dl_before_mbps.toFixed(1)}M ➔ <strong style="color:var(--pri)">${d.dl_after_mbps.toFixed(1)} Mbps</strong></div>`;
+        }
+        if (d.bloat_before_ms != null && d.bloat_after_ms != null) {
+          items += `<div class="diff-stat">满载延迟增量：+${d.bloat_before_ms}ms ➔ <strong>+${d.bloat_after_ms}ms</strong></div>`;
+        }
+        if (d.resolved_titles.length > 0) {
+          items += `<div class="diff-stat" style="color:var(--ok)">✅ 已消除问题：${d.resolved_titles.map(esc).join('、')}</div>`;
+        }
+        document.getElementById('diff-body').innerHTML = items;
+      } else {
+        diffBox.classList.add('hidden');
+      }
+
+      // Deep Bandwidth Card vs Quick Notice
+      const bwCard = document.getElementById('easy-bw-card');
+      const qNote = document.getElementById('easy-quick-note');
+      if (s.active_probe && s.active_probe.bandwidth) {
+        bwCard.innerHTML = renderBandwidthHtml(s.active_probe.bandwidth, s.timestamp);
+        bwCard.classList.remove('hidden');
+        qNote.classList.add('hidden');
+      } else {
+        bwCard.classList.add('hidden');
+        qNote.classList.remove('hidden');
+      }
+
+      // 4 Scene Cards
+      document.getElementById('easy-scenes').innerHTML = (s.scenes || []).map(scn => `
+        <div class="scene-card ${scn.status}">
+          <div class="scene-top">
+            <span class="scene-title">${scn.icon} ${esc(scn.title)}</span>
+            <span class="scene-badge" style="color:${statusColor(scn.status)}">${esc(scn.metric_badge)}</span>
+          </div>
+          <div class="scene-sum">${esc(scn.summary)}</div>
+        </div>
+      `).join('');
+
+      // Plain-language Steps: separate actionable issues from pass & informational notes
+      const allF = s.findings || [];
+      const issues = allF.filter(f => f.severity === 'critical' || f.severity === 'warning')
+        .sort((a, b) => (a.severity === 'critical' ? 0 : 1) - (b.severity === 'critical' ? 0 : 1));
+      const passes = allF.filter(f => f.severity === 'pass');
+      const infos = allF.filter(f => f.severity === 'info');
+
+      const renderStepCard = f => `
+        <div class="step-card ${f.severity}">
+          <div class="f-head">
+            <span class="badge b-${f.severity}">${f.severity === 'critical' ? '优先解决' : (f.severity === 'warning' ? '建议优化' : (f.severity === 'pass' ? '健康正常' : '参考提示'))}</span>
+            <span>${esc(f.plain_title || f.title)}</span>
+          </div>
+          <ol class="step-list">
+            ${(f.plain_steps && f.plain_steps.length ? f.plain_steps : [f.recommendation]).map(st => `<li>${esc(st)}</li>`).join('')}
+          </ol>
+        </div>
+      `;
+
+      let stepsHtml = '';
+      if (issues.length === 0) {
+        stepsHtml += passes.length
+          ? passes.map(renderStepCard).join('')
+          : `<div class="step-card pass"><div class="f-head"><span class="badge b-pass">全部通过</span><span>所有 L1–L7 核心通道健康，无需改动任何设置！</span></div></div>`;
+      } else {
+        stepsHtml += issues.map(renderStepCard).join('');
+      }
+      if (infos.length > 0) {
+        stepsHtml += `<details class="info-fold"><summary>ℹ️ 查看 ${infos.length} 项网络环境科普与进阶参考（不影响正常使用）</summary><div style="margin-top:8px;">${infos.map(renderStepCard).join('')}</div></details>`;
+      }
+      document.getElementById('easy-steps').innerHTML = stepsHtml;
+
+      // Interactive Device Skeleton Pills (click to inspect in-place!)
+      easyActiveNodeId = null;
+      document.getElementById('easy-node-detail').classList.add('hidden');
+      document.getElementById('easy-devices').innerHTML = (s.topology.nodes || []).map(n => `
+        <div class="pill-click" data-easy-node="${esc(n.id)}" onclick="toggleEasyNode('${esc(n.id)}')"
+             title="点击展开查看完整明细"
+             style="background:var(--bg2);border:1px solid ${statusColor(n.status)};border-radius:8px;padding:8px 12px;font-size:12.5px;">
+          <strong>${esc(n.title)}</strong> <span class="mono" style="color:var(--tx2)">(${esc(n.subtitle)})</span>
+          <span style="color:var(--pri);font-size:11px;margin-left:4px;">▾</span>
+        </div>
+      `).join('');
+    }
+
+    let easyActiveNodeId = null;
+    function toggleEasyNode(id) {
+      if (!snap) return;
+      const box = document.getElementById('easy-node-detail');
+      document.querySelectorAll('#easy-devices .pill-click').forEach(el => el.classList.remove('active'));
+      if (easyActiveNodeId === id && !box.classList.contains('hidden')) {
+        easyActiveNodeId = null;
+        box.classList.add('hidden');
+        return;
+      }
+      const n = snap.topology.nodes.find(x => x.id === id);
+      if (!n) return;
+      easyActiveNodeId = id;
+      const pill = document.querySelector(`#easy-devices .pill-click[data-easy-node="${CSS.escape(id)}"]`);
+      if (pill) pill.classList.add('active');
+      box.innerHTML = renderNodeDrawerContent(n);
+      box.classList.remove('hidden');
+    }
+
+    function renderBandwidthHtml(bw, ts) {
+      const curve = (bw.wan_ipv4_per_sec && bw.wan_ipv4_per_sec.length) ? bw.wan_ipv4_per_sec : (bw.wan_ipv6_per_sec || []);
+      const maxBar = Math.max(10, ...curve);
+      const barsHtml = curve.length ? `
+        <div style="font-size:11.5px;color:var(--tx2);margin-top:10px;">逐秒下载吞吐曲线 (Mbps)：${bw.token_bucket_drop_detected ? '<span style="color:var(--warn)">⚠️ 检测到前高后低令牌桶突发</span>' : '✅ 持续稳定'}</div>
+        <div class="bw-bars">${curve.map((v, idx) => {
+          const h = Math.max(8, Math.round((v / maxBar) * 30));
+          return `<div class="bw-bar-col"><div class="bw-bar" style="height:${h}px"></div><div class="bw-bar-txt">${idx+1}s:${v.toFixed(0)}</div></div>`;
+        }).join('')}</div>` : '';
+      const segTxt = (bw.near_ap_internal_http_mbps != null || bw.gateway_internal_http_mbps != null)
+        ? `<div class="bw-stat"><div class="b-lbl">内网回程分段对比</div><div class="b-num">${bw.gateway_internal_http_mbps != null ? bw.gateway_internal_http_mbps.toFixed(0) + 'M' : '—'}</div><div class="b-sub">近端AP: ${bw.near_ap_internal_http_mbps != null ? bw.near_ap_internal_http_mbps.toFixed(0) + 'M' : '同路由'} | 主网关HTTP</div></div>`
+        : '';
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <strong style="font-size:14px;">🚀 全能测速与抗卡顿战报 <span class="badge b-info">${esc(bw.primary_interface)}</span></strong>
+          <small style="color:var(--tx2)">采样于 ${esc(ts)} · 瓶颈段: ${esc(bw.bottleneck_segment || '无明显积压')}</small>
+        </div>
+        <div class="bw-grid">
+          <div class="bw-stat"><div class="b-lbl">IPv4 外网下载峰值</div><div class="b-num">${bw.wan_ipv4_dl_peak_mbps.toFixed(1)} <small style="font-size:12px">Mbps</small></div><div class="b-sub">持续 ${bw.wan_ipv4_dl_sustained_mbps.toFixed(1)}M · ${esc(bw.selected_v4_source)}</div></div>
+          <div class="bw-stat"><div class="b-lbl">IPv6 外网下载峰值</div><div class="b-num" style="color:var(--ok)">${bw.wan_ipv6_dl_peak_mbps.toFixed(1)} <small style="font-size:12px">Mbps</small></div><div class="b-sub">${esc(bw.selected_v6_source)}</div></div>
+          <div class="bw-stat"><div class="b-lbl">外网上行峰值</div><div class="b-num" style="color:var(--info)">${bw.wan_ul_peak_mbps.toFixed(1)} <small style="font-size:12px">Mbps</small></div><div class="b-sub">并发 6 流饱和压测</div></div>
+          <div class="bw-stat"><div class="b-lbl">满载抗卡顿 (Bufferbloat)</div><div class="b-num" style="color:${bw.bufferbloat_delta_ms <= 30 ? 'var(--ok)' : 'var(--warn)'}">${esc(bw.bufferbloat_grade)} <small style="font-size:13px">+${bw.bufferbloat_delta_ms}ms</small></div><div class="b-sub">响应度 ${bw.estimated_rpm} RPM</div></div>
+          ${segTxt}
+        </div>
+        ${barsHtml}
+      `;
+    }
+
+    function layerSeverity(findings, layer) {
+      const matched = (findings || []).filter(f => f.layer === layer);
+      if (matched.some(f => f.severity === 'critical')) return 'bad';
+      if (matched.some(f => f.severity === 'warning')) return 'warn';
+      return 'good';
+    }
+
+    function renderProMode(s) {
+      document.getElementById('kpi-score').textContent = `${s.health_score} 分 · ${s.health_grade}`;
+      document.getElementById('kpi-score').style.color = statusColor(s.health_score >= 85 ? 'good' : (s.health_score >= 68 ? 'warn' : 'bad'));
+      document.getElementById('kpi-mode').textContent = s.mode === 'deep' ? '包含全链路饱和压测数据' : '快速无感巡检模式';
+
+      if (s.wifi && s.wifi.connected) {
+        const w = s.wifi.connected;
+        document.getElementById('kpi-wifi').textContent = `${w.wifi_gen} · Ch${w.channel} (${w.width_mhz}M)`;
+        document.getElementById('kpi-wifi-sub').textContent = `${w.ssid} | ${w.rssi_dbm}dBm | 理论上限 ${w.theoretical_goodput_mbps}M`;
+      } else {
+        const eth = s.host.interfaces.find(i => i.kind === 'Ethernet' && i.is_up);
+        document.getElementById('kpi-wifi').textContent = eth ? `有线 ${eth.speed_mbps || 1000}Mbps` : '未连接无线';
+        document.getElementById('kpi-wifi-sub').textContent = eth ? `${eth.name} 全双工` : '—';
+      }
+
+      const p = s.active_probe;
+      document.getElementById('kpi-nat').textContent = `${p.nat.nat_layers} 层 NAT`;
+      document.getElementById('kpi-pmtu').textContent = `PMTU v4:${p.pmtu.ipv4_pmtu || '未知'}B | ${p.nat.stun_nat_type.split(' ')[0] || 'STUN'}`;
+
+      document.getElementById('kpi-v6').textContent =
+        p.ipv6_health.native_v6_reachable ? (p.ipv6_health.has_stale_zombie_prefix ? '⚠️ 含僵尸前缀' : '✅ 原生双栈正常') : '仅 IPv4';
+      const firstDns = p.dns_audits[0];
+      document.getElementById('kpi-dns').textContent = firstDns
+        ? `首选DNS ${firstDns.server}: ${firstDns.avg_ms != null ? firstDns.avg_ms + 'ms' : '超时!'}` : '—';
+
+      const proBw = document.getElementById('pro-bw-strip');
+      if (p.bandwidth) {
+        const bw = p.bandwidth;
+        const bestDl = Math.max(bw.wan_ipv4_dl_peak_mbps, bw.wan_ipv6_dl_peak_mbps);
+        document.getElementById('kpi-bw').textContent = `↓ ${bestDl.toFixed(1)}M / ↑ ${bw.wan_ul_peak_mbps.toFixed(1)}M`;
+        document.getElementById('kpi-bloat').textContent = `抗卡顿 ${bw.bufferbloat_grade} (+${bw.bufferbloat_delta_ms}ms · ${bw.estimated_rpm} RPM)`;
+        document.getElementById('bw-sources-tip').textContent = `测速源: v4=${bw.selected_v4_source || '-'} | v6=${bw.selected_v6_source || '-'}`;
+        proBw.innerHTML = renderBandwidthHtml(bw, s.timestamp);
+        proBw.classList.remove('hidden');
+      } else {
+        document.getElementById('kpi-bw').textContent = '未跑全能测速';
+        document.getElementById('kpi-bloat').textContent = '点击右上角「全链路压测」获取实测速率与拥塞评级';
+        document.getElementById('bw-sources-tip').textContent = '快速巡检模式未包含外网饱和压测';
+        proBw.classList.add('hidden');
+      }
+
+      // Render OSI 5-Layer Health Strip
+      const l1St = layerSeverity(s.findings, 'L1');
+      const l2St = layerSeverity(s.findings, 'L2');
+      const l3St = layerSeverity(s.findings, 'L3');
+      const l4St = p.bandwidth ? layerSeverity(s.findings, 'L4') : 'idle';
+      const l7St = layerSeverity(s.findings, 'L7');
+
+      const totalErr = (s.host.interfaces || []).reduce((acc, i) => acc + i.errors.rx_crc_errors + i.errors.rx_errors, 0);
+      const l1Val = s.wifi && s.wifi.connected
+        ? `${s.wifi.connected.rssi_dbm}dBm · ${(s.wifi.co_channel_conflicts || []).length}干扰 · ${totalErr}错包`
+        : `全有线 · ${totalErr}错包`;
+      const l2Val = `${(s.neighbors || []).length}邻居 · ${((s.wifi && s.wifi.scanned_bss) || []).length}BSS`;
+      const l3Val = `NAT×${p.nat.nat_layers} · PMTU ${p.pmtu.ipv4_pmtu || '未知'}B · ${p.ipv6_health.native_v6_reachable ? 'v6通' : '无v6'}`;
+      const l4Val = p.bandwidth
+        ? `↓${Math.max(p.bandwidth.wan_ipv4_dl_peak_mbps, p.bandwidth.wan_ipv6_dl_peak_mbps).toFixed(0)}M · ${p.bandwidth.bufferbloat_grade} (+${p.bandwidth.bufferbloat_delta_ms}ms)`
+        : '未压测（点击触发全链路压测）';
+      const l7Val = firstDns
+        ? `DNS ${firstDns.avg_ms != null ? firstDns.avg_ms + 'ms' : '超时'} · ${s.host.proxy.dual_proxy_conflict ? '代理冲突' : '无冲突'}`
+        : '无系统DNS';
+
+      const pillIcon = st => st === 'bad' ? '🔴' : (st === 'warn' ? '🟡' : (st === 'idle' ? '⚪' : '🟢'));
+      document.getElementById('pro-osi-strip').innerHTML = [
+        { k: 'L1 物理与射频', st: l1St, val: l1Val, fn: "jumpToSection('hops','acc-wifi')" },
+        { k: 'L2 链路与漫游', st: l2St, val: l2Val, fn: "jumpToSection('hops','acc-neighbors')" },
+        { k: 'L3 路由与双栈', st: l3St, val: l3Val, fn: "jumpToSection('hops','acc-routes')" },
+        { k: 'L4 吞吐与拥塞', st: l4St, val: l4Val, fn: p.bandwidth ? "jumpToSection('hops','acc-hops')" : "triggerScan('deep')" },
+        { k: 'L7 DNS 与代理', st: l7St, val: l7Val, fn: "jumpToSection('hops','acc-dns')" },
+      ].map(x => `
+        <div class="osi-pill ${x.st}" onclick="${x.fn}">
+          <div class="osi-top"><span>${esc(x.k)}</span><span>${pillIcon(x.st)}</span></div>
+          <div class="osi-val" title="${esc(x.val)}">${esc(x.val)}</div>
+        </div>
+      `).join('');
+
+      // Render Pro Top Findings Banner
+      const issues = (s.findings || []).filter(f => f.severity === 'critical' || f.severity === 'warning');
+      const issueCnt = issues.length;
+      document.getElementById('cnt-issues').textContent = issueCnt;
+      const bEl = document.getElementById('pro-findings-banner');
+      if (issueCnt > 0) {
+        const hasCrit = issues.some(f => f.severity === 'critical');
+        bEl.className = 'pro-banner ' + (hasCrit ? 'bad' : 'warn');
+        bEl.innerHTML = `
+          <div><strong>${hasCrit ? '🚨 检测到严重瓶颈' : '⚠️ 存在可优化隐患'}（${issueCnt} 项）：</strong>${issues.slice(0, 2).map(f => `[${esc(f.id)}] ${esc(f.title)}`).join('；')}</div>
+          <button class="btn-sm" onclick="switchTab('diag')">查看全部 ${issueCnt} 条证据链 ➔</button>
+        `;
+      } else {
+        bEl.className = 'pro-banner';
+        bEl.innerHTML = `
+          <div><strong>✅ L1–L7 全栈核验通过：</strong>物理网口零错包、无同频强冲突、DNS/IPv6/PMTU 正常。${p.bandwidth ? `（已含深测 ↓${Math.max(p.bandwidth.wan_ipv4_dl_peak_mbps, p.bandwidth.wan_ipv6_dl_peak_mbps).toFixed(0)}M / 评级 ${esc(p.bandwidth.bufferbloat_grade)}）` : '（注：当前为快速巡检，未含外网满载压测）'}</div>
+          <button class="btn-sm" onclick="switchTab('hops')">查看全部底层表 ➔</button>
+        `;
+      }
+
+      renderTopologySVG(s.topology);
+      renderFindings(s.findings);
+      renderProTables(s);
+    }
+
+    function measureTextPx(str, size) {
+      let w = 0;
+      for (const ch of String(str || '')) {
+        w += ch.charCodeAt(0) > 127 ? size * 0.98 : size * 0.58;
+      }
+      return w;
+    }
+
+    function renderTopologySVG(topo) {
+      const svg = document.getElementById('topo-svg');
+      if (!topo || !topo.nodes.length) { svg.innerHTML = ''; return; }
+
+      // 1. Compute effective ranks so direct wired peers hang cleanly BELOW self_host (no cramped horizontal label overlaps)
+      const nodeMap = {};
+      const effRank = {};
+      topo.nodes.forEach(n => { nodeMap[n.id] = n; effRank[n.id] = n.layer_rank; });
+      const selfRank = effRank['self_host'];
+      if (selfRank != null) {
+        topo.edges.forEach(e => {
+          if (e.from === 'self_host' && effRank[e.to] === selfRank) {
+            effRank[e.to] = selfRank + 1;
+          }
+        });
+      }
+
+      const layers = {};
+      topo.nodes.forEach(n => {
+        const rk = effRank[n.id];
+        (layers[rk] = layers[rk] || []).push(n);
+      });
+      const ranks = Object.keys(layers).map(Number).sort((a, b) => a - b);
+
+      const boxW = 268, boxH = 88, rowGap = 180;
+      // Determine row horizontal gaps & minimum required SVG width
+      let maxRowW = 0;
+      const rowMeta = {};
+      ranks.forEach(rk => {
+        const row = layers[rk];
+        // Sort so rf_interferer stays left of APs and self_host stays left of lan_clients_pool
+        row.sort((a, b) => {
+          const prio = x => x.id === 'rf_interferer' ? 0 : (x.id === 'self_host' ? 1 : (x.id === 'lan_clients_pool' ? 3 : 2));
+          return prio(a) - prio(b);
+        });
+        const hasSameRowEdge = topo.edges.some(e => effRank[e.from] === rk && effRank[e.to] === rk);
+        const gapX = hasSameRowEdge ? 190 : 104;
+        const rowW = row.length * boxW + Math.max(0, row.length - 1) * gapX;
+        maxRowW = Math.max(maxRowW, rowW);
+        rowMeta[rk] = { gapX, rowW };
+      });
+
+      const W = Math.max(1080, maxRowW + 140);
+      const totalH = Math.max(420, ranks.length * rowGap + 24);
+      svg.setAttribute('viewBox', `0 0 ${W} ${totalH}`);
+      svg.style.width = '100%';
+      svg.style.maxWidth = `${W}px`;
+      svg.style.minWidth = `${Math.min(W, 860)}px`;
+
+      const pos = {};
+      ranks.forEach((rk, rIdx) => {
+        const row = layers[rk];
+        const { gapX, rowW } = rowMeta[rk];
+        const y = 24 + rIdx * rowGap;
+        const startX = (W - rowW) / 2;
+        row.forEach((n, cIdx) => {
+          const x = startX + cIdx * (boxW + gapX);
+          pos[n.id] = { x, y, cx: x + boxW / 2, cy: y + boxH / 2, rk, rIdx, n };
+        });
+      });
+
+      let pathsHtml = `<defs>
+        <marker id="ar-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--ok)"/></marker>
+        <marker id="ar-pri" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--pri)"/></marker>
+        <marker id="ar-err" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--err)"/></marker>
+      </defs>`;
+      let labelsHtml = '';
+      let nodesHtml = '';
+
+      // Group outgoing edges from same node to stagger cross-layer exit points slightly
+      const outCounts = {};
+      topo.edges.forEach(e => { (outCounts[e.from] = outCounts[e.from] || []).push(e); });
+
+      topo.edges.forEach(e => {
+        const a = pos[e.from], b = pos[e.to];
+        if (!a || !b) return;
+        const sameRow = a.rIdx === b.rIdx;
+        const rankJump = Math.abs(b.rIdx - a.rIdx);
+
+        let col = 'var(--ok)', mk = 'url(#ar-ok)', cls = '';
+        if (e.status === 'critical' || e.medium === 'interference') { col = 'var(--err)'; mk = 'url(#ar-err)'; cls = 'dash-anim'; }
+        else if (e.medium === 'wifi') { col = 'var(--pri)'; mk = 'url(#ar-pri)'; cls = 'dash-anim'; }
+
+        let dPath = '', lx = 0, ly = 0;
+        if (sameRow) {
+          const x1 = a.cx < b.cx ? a.x + boxW : a.x;
+          const x2 = a.cx < b.cx ? b.x : b.x + boxW;
+          dPath = `M ${x1} ${a.cy} L ${x2} ${b.cy}`;
+          lx = (x1 + x2) / 2;
+          ly = a.cy;
+        } else {
+          const siblings = outCounts[e.from] || [e];
+          const idx = siblings.indexOf(e);
+          const xOffset = siblings.length > 1 ? (idx - (siblings.length - 1) / 2) * 34 : 0;
+          const x1 = a.cx + xOffset;
+          const y1 = a.y + boxH;
+          const x2 = b.cx;
+          const y2 = b.y;
+          if (rankJump > 1) {
+            // Route long cross-layer edge cleanly out toward target column above target node
+            const ctrlX = x2 + (x2 >= a.cx ? 38 : -38);
+            const c1y = y1 + 48;
+            const c2y = y2 - 78;
+            dPath = `M ${x1} ${y1} C ${ctrlX} ${c1y}, ${ctrlX} ${c2y}, ${x2} ${y2}`;
+            lx = x2 + (x2 >= a.cx ? 12 : -12);
+            ly = y2 - 46;
+          } else {
+            const my = (y1 + y2) / 2;
+            dPath = `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`;
+            lx = (x1 + x2) / 2;
+            ly = my;
+          }
+        }
+
+        pathsHtml += `<path d="${dPath}" fill="none" stroke="${col}" stroke-width="2.2" class="${cls}" marker-end="${mk}"/>`;
+
+        const hasSub = Boolean(e.sublabel);
+        const subText = e.sublabel ? String(e.sublabel) : '';
+        const textW = Math.max(measureTextPx(e.label, 11.5), measureTextPx(subText, 10.2));
+        const lw = Math.max(128, Math.ceil(textW) + 26);
+        const lh = hasSub ? 36 : 23;
+        labelsHtml += `<rect x="${lx - lw/2}" y="${ly - lh/2}" width="${lw}" height="${lh}" rx="6" fill="var(--bg)" stroke="${col}" stroke-width="1.1"/>`;
+        if (hasSub) {
+          labelsHtml += `<text x="${lx}" y="${ly - 3}" text-anchor="middle" font-size="11.5" font-weight="650" fill="var(--tx)">${esc(e.label)}</text>`;
+          labelsHtml += `<text x="${lx}" y="${ly + 12}" text-anchor="middle" font-size="10.2" fill="var(--tx2)">${esc(subText)}</text>`;
+        } else {
+          labelsHtml += `<text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="11.5" font-weight="650" fill="var(--tx)">${esc(e.label)}</text>`;
+        }
+      });
+
+      Object.values(pos).forEach(({ x, y, n }) => {
+        const stCol = statusColor(n.status);
+        const mLines = (n.metrics || []).slice(0, 2).map((m, i) =>
+          `<text x="${x + 11}" y="${y + 49 + i * 17}" font-size="11" fill="var(--tx2)" font-family="ui-monospace, Menlo, monospace">${esc(m.slice(0, 38))}</text>`
+        ).join('');
+        const hint = n.id === 'lan_clients_pool'
+          ? `<text x="${x + boxW - 10}" y="${y + boxH - 8}" text-anchor="end" font-size="10.5" font-weight="650" fill="var(--pri)">点击展开全部明细 ▾</text>`
+          : '';
+        nodesHtml += `<g class="node-g" data-node-id="${esc(n.id)}" onclick="inspectNode('${esc(n.id)}', true)">
+          <title>${esc(n.title)} (${esc(n.subtitle)})\n${(n.metrics || []).map(esc).join('\n')}</title>
+          <rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="9" fill="var(--bg2)" stroke="${stCol}" stroke-width="2"/>
+          <text x="${x + 11}" y="${y + 21}" font-size="13" font-weight="700" fill="var(--tx)">${esc(n.title.slice(0, 19))}</text>
+          <text x="${x + boxW - 10}" y="${y + 20}" text-anchor="end" font-size="11" font-weight="600" fill="${stCol}">${esc(n.badge)}</text>
+          <line x1="${x + 9}" y1="${y + 29}" x2="${x + boxW - 9}" y2="${y + 29}" stroke="var(--border)"/>
+          ${mLines}
+          ${hint}
+        </g>`;
+      });
+
+      // Layering: paths bottom -> nodes middle -> edge label pills never obscured by paths
+      svg.innerHTML = pathsHtml + nodesHtml + labelsHtml;
+
+      // Auto-select the highest-priority node (critical > warning > self_host) so drawer is never blank
+      const focusNode = topo.nodes.find(n => n.status === 'critical')
+        || topo.nodes.find(n => n.status === 'warning')
+        || topo.nodes.find(n => n.id === 'self_host')
+        || topo.nodes[0];
+      if (focusNode) inspectNode(focusNode.id, false);
+    }
+
+    function exportTopoSvg() {
+      const svg = document.getElementById('topo-svg');
+      const cs = getComputedStyle(document.documentElement);
+      const vars = ['--bg', '--bg2', '--card', '--border', '--tx', '--tx2', '--pri', '--ok', '--warn', '--err'];
+      let raw = svg.outerHTML.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" style="background:${cs.getPropertyValue('--bg').trim()};font-family:system-ui,sans-serif;" `);
+      vars.forEach(v => {
+        const val = cs.getPropertyValue(v).trim();
+        if (val) raw = raw.split(`var(${v})`).join(val);
+      });
+      const blob = new Blob([raw], { type: 'image/svg+xml;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `netscope-topology-${Date.now()}.svg`;
+      a.click();
+    }
+
+    function jumpToSection(tabName, accId) {
+      switchTab(tabName);
+      if (accId) {
+        const el = document.getElementById(accId);
+        if (el) {
+          el.open = true;
+          setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
+        }
+      }
+    }
+
+    function toggleAllAccordions(open) {
+      document.querySelectorAll('#view-hops details.pro-acc').forEach(d => { d.open = open; });
+    }
+
+    function fmtBytes(b) {
+      if (b == null) return '—';
+      if (b >= 1024 * 1024 * 1024) return (b / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+      if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + ' MB';
+      if (b >= 1024) return (b / 1024).toFixed(1) + ' KB';
+      return b + ' B';
+    }
+
+    function renderLanClientsTableFromSnap(s, fallbackDetails) {
+      const defGw = ((s.host && s.host.routes_v4) || []).find(r => r.destination === 'default');
+      const gwIp = defGw && defGw.gateway;
+      const clients = (s.neighbors || []).filter(nb =>
+        nb.ip !== gwIp && nb.role === 'Client'
+      );
+      if (clients.length) {
+        return `<div class="svg-wrap" style="margin-top:8px;"><table>
+          <thead><tr><th>IP 地址</th><th>设备名称 / 硬件厂商 (OUI)</th><th>MAC 地址</th><th>接入接口</th><th>ARP 状态</th><th>RTT</th></tr></thead>
+          <tbody>${clients.map(c => {
+            const label = c.custom_label || c.hostname || c.vendor || '未知终端';
+            return `<tr>
+              <td class="mono"><strong>${esc(c.ip)}</strong></td>
+              <td>${esc(label)}${c.vendor && label !== c.vendor ? ` <small style="color:var(--tx2)">(${esc(c.vendor)})</small>` : ''}</td>
+              <td class="mono">${esc(c.mac || '—')}</td>
+              <td class="mono">${esc(c.interface)}</td>
+              <td><span class="badge ${c.state === 'REACHABLE' ? 'b-pass' : 'b-info'}">${esc(c.state)}</span></td>
+              <td class="mono">${c.min_rtt_ms != null ? c.min_rtt_ms + ' ms' : '—'}</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table></div>`;
+      }
+      const entries = Object.entries(fallbackDetails || {});
+      return `<div class="kv-grid">${entries.map(([k, v]) => `<div class="kv-item"><span class="kv-k">${esc(k)}</span><span class="kv-v">${esc(v)}</span></div>`).join('')}</div>`;
+    }
+
+    function renderNodeDrawerContent(n) {
+      if (n.id === 'lan_clients_pool') {
+        return `<strong>🔍 ${esc(n.title)} (${esc(n.subtitle)}) — 全部在线/活跃终端明细</strong>`
+          + renderLanClientsTableFromSnap(snap, n.details);
+      }
+      const kv = Object.entries(n.details || {}).map(([k, v]) =>
+        `<div class="kv-item"><span class="kv-k">${esc(k)}</span><span class="kv-v">${esc(v)}</span></div>`
+      ).join('');
+      const metricsTxt = (n.metrics && n.metrics.length)
+        ? `<div style="font-size:12px;color:var(--tx2);margin:4px 0 6px;">${n.metrics.map(esc).join(' &nbsp;|&nbsp; ')}</div>`
+        : '';
+      return `<strong>🔍 ${esc(n.title)} (${esc(n.subtitle)}) — 底层参数明细</strong>${metricsTxt}<div class="kv-grid">${kv}</div>`;
+    }
+
+    function inspectNode(id, shouldScroll) {
+      if (!snap) return;
+      const n = snap.topology.nodes.find(x => x.id === id);
+      if (!n) return;
+      document.querySelectorAll('#topo-svg .node-g').forEach(g => {
+        g.classList.toggle('selected', g.getAttribute('data-node-id') === id);
+      });
+      const drawer = document.getElementById('node-drawer');
+      if (n.id === 'lan_clients_pool') {
+        document.getElementById('drw-title').textContent = `🔍 ${n.title} (${n.subtitle}) — 全部终端明细`;
+        document.getElementById('drw-kv').className = '';
+        document.getElementById('drw-kv').innerHTML = renderLanClientsTableFromSnap(snap, n.details);
+      } else {
+        document.getElementById('drw-title').textContent = `🔍 ${n.title} (${n.subtitle}) — 底层参数明细`;
+        document.getElementById('drw-kv').className = 'kv-grid';
+        document.getElementById('drw-kv').innerHTML = Object.entries(n.details || {}).map(([k, v]) =>
+          `<div class="kv-item"><span class="kv-k">${esc(k)}</span><span class="kv-v">${esc(v)}</span></div>`
+        ).join('');
+      }
+      if (shouldScroll) {
+        drawer.classList.remove('flash');
+        void drawer.offsetWidth;
+        drawer.classList.add('flash');
+        drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    function renderFindings(list) {
+      document.getElementById('findings-list').innerHTML = list.map(f => `
+        <div class="finding ${f.severity}">
+          <div class="f-head">
+            <span class="badge b-${f.severity}">${f.layer} · ${f.id}</span>
+            <span>${esc(f.title)}</span>
+          </div>
+          <div class="f-meta"><strong>实测证据：</strong>${esc(f.evidence)}</div>
+          <div class="f-meta"><strong>底层机理：</strong>${esc(f.mechanism)}</div>
+          <div class="f-rec">💡 专业处方：${esc(f.recommendation)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderProTables(s) {
+      const p = s.active_probe;
+      const hops = p.hops || [];
+      document.getElementById('meta-hops').textContent = `共 ${hops.length} 跳` + (p.bandwidth ? ` · 抗卡顿 ${p.bandwidth.bufferbloat_grade}` : ' · 仅空载延迟');
+      document.getElementById('tb-hops').innerHTML = hops.map(h => {
+        const idle = h.idle_avg_ms != null ? `${h.idle_min_ms}/${h.idle_avg_ms}/${h.idle_p95_ms} ms` : '—';
+        const dl = h.load_dl_avg_ms != null ? `${h.load_dl_avg_ms} / ${h.load_dl_p95_ms} ms` : '—';
+        const ul = h.load_ul_avg_ms != null ? `${h.load_ul_avg_ms} / ${h.load_ul_p95_ms} ms` : '—';
+        const lossTxt = h.is_icmp_policed_false_loss
+          ? `<span style="color:var(--tx2)">${h.loss_pct}% (控制面ICMP限速, 转发正常)</span>`
+          : (h.loss_pct > 0 ? `<span style="color:var(--err)">${h.loss_pct}%</span>` : '<span style="color:var(--ok)">0%</span>');
+        return `<tr><td>#${h.hop}</td><td>${esc(h.label)}</td><td class="mono">${esc(h.ip || '*')}</td><td class="mono">${idle}</td><td class="mono">${dl}</td><td class="mono">${ul}</td><td>${lossTxt}</td></tr>`;
+      }).join('');
+
+      // 2. Full Neighbors Table
+      const nbs = s.neighbors || [];
+      const roleNames = {
+        PrimaryGateway: '主路由网关', MeshSubRouter: 'Mesh/AP节点', UpstreamModem: '入户光猫/上游',
+        DirectWiredPeer: '有线直连专线', LocalServer: '本地服务器', Client: '局域网终端'
+      };
+      document.getElementById('meta-neighbors').textContent = `共 ${nbs.length} 台设备（点开查看完整 IP/MAC）`;
+      document.getElementById('tb-neighbors').innerHTML = nbs.map(n => {
+        const nameTxt = n.custom_label || n.hostname || (n.router_fp && n.router_fp.model_name) || n.vendor || '未知设备';
+        const extra = [];
+        if (n.router_fp && n.router_fp.firmware) extra.push('固件 ' + n.router_fp.firmware);
+        if (n.clustered_bssids && n.clustered_bssids.length) extra.push('聚类 ' + n.clustered_bssids.join('; '));
+        return `<tr>
+          <td class="mono"><strong>${esc(n.ip)}</strong></td>
+          <td><span class="badge ${n.role === 'Client' ? 'b-info' : 'b-pass'}">${esc(roleNames[n.role] || n.role)}</span></td>
+          <td>${esc(nameTxt)}${n.vendor && !nameTxt.includes(n.vendor) ? ` <small style="color:var(--tx2)">(${esc(n.vendor)})</small>` : ''}</td>
+          <td class="mono">${esc(n.mac || '—')}</td>
+          <td class="mono">${esc(n.interface)}</td>
+          <td>${esc(n.state)}</td>
+          <td class="mono">${n.min_rtt_ms != null ? n.min_rtt_ms + ' ms' : '—'}</td>
+          <td style="font-size:11.5px;color:var(--tx2)">${esc(extra.join(' | ') || '—')}</td>
+        </tr>`;
+      }).join('');
+
+      // 3. NICs + MTU + Bytes + IPv6 checks
+      const nics = (s.host.interfaces || []).filter(i => i.kind !== 'Loopback');
+      document.getElementById('meta-nics').textContent = `${nics.length} 张非回环接口 · IPv6 ${p.ipv6_health.native_v6_reachable ? '通' : '未通'}`;
+      document.getElementById('tb-nics').innerHTML = nics.map(i => {
+        const ips = [
+          ...(i.ipv4 || []),
+          ...(i.ipv6 || []).map(v => `${v.address}/${v.prefix_len} (${v.scope}${v.is_deprecated ? ',deprecated' : ''})`)
+        ];
+        return `<tr>
+          <td class="mono"><strong>${esc(i.name)}</strong> ${i.is_up ? '🟢' : '⚪'}</td>
+          <td>${esc(i.kind)}</td>
+          <td class="mono">${esc(i.mac || '-')} <small style="color:var(--tx2)">${esc(i.vendor || '')}</small></td>
+          <td class="mono">${i.speed_mbps ? i.speed_mbps + 'M ' + (i.duplex || '') : '无线/虚拟'} · MTU ${i.mtu}${i.eee_enabled === true ? ' · EEE开' : ''}</td>
+          <td class="mono" style="font-size:11.5px;">${ips.map(esc).join('<br/>') || '-'}</td>
+          <td class="mono" style="font-size:11.5px;">↓ ${fmtBytes(i.rx_bytes)}<br/>↑ ${fmtBytes(i.tx_bytes)}</td>
+          <td class="mono" style="color:${(i.errors.rx_crc_errors + i.errors.rx_errors) > 0 ? 'var(--warn)' : 'var(--ok)'}">${i.errors.rx_crc_errors} / ${i.errors.rx_errors + i.errors.tx_errors} / ${i.errors.rx_dropped}</td>
+        </tr>`;
+      }).join('');
+
+      const v6List = p.ipv6_health.prefix_checks || [];
+      document.getElementById('v6-checks').innerHTML = v6List.length
+        ? '<strong>IPv6 逐源前缀出站探活：</strong>' + v6List.map(c => `<span class="mono" style="margin-right:12px;color:${c.reachable ? 'var(--ok)' : 'var(--err)'}">${esc(c.address)} (${c.reachable ? c.rtt_ms + 'ms ✅' : '黑洞 ❌'})</span>`).join('')
+        : '本机无公网 IPv6 地址。';
+
+      // 4. Wi-Fi Advanced Parameters + Co-Channel Conflicts + Full BSS Spectrum
+      const wc = s.wifi && s.wifi.connected;
+      const bssList = (s.wifi && s.wifi.scanned_bss) || [];
+      const rfConflicts = (s.wifi && s.wifi.co_channel_conflicts) || [];
+      document.getElementById('meta-wifi').textContent = (wc ? `${wc.ssid} ${wc.rssi_dbm}dBm` : '未连接无线') + ` · 扫描 ${bssList.length} 个BSSID · ${rfConflicts.length} 冲突`;
+      document.getElementById('wifi-adv-kv').innerHTML = wc ? [
+        ['连接 SSID / 接口', `${wc.ssid} (${wc.interface})`],
+        ['关联 BSSID', wc.bssid],
+        ['制式 / 频段', `${wc.wifi_gen} · ${wc.band}`],
+        ['信道 / 中心频率 / 频宽', `Ch ${wc.channel} (${wc.freq_mhz} MHz) / ${wc.width_mhz} MHz ${wc.is_dfs_channel ? '(DFS雷达信道)' : ''}`],
+        ['信号 / 底噪 / SNR', `${wc.rssi_dbm} dBm / ${wc.noise_dbm != null ? wc.noise_dbm + ' dBm' : '驱动未报'} / ${wc.snr_db != null ? wc.snr_db + ' dB' : '—'}`],
+        ['MCS / 空间流 (NSS)', `MCS ${wc.mcs != null ? wc.mcs : '—'} · ${wc.nss != null ? wc.nss + '×' + wc.nss : '—'}`],
+        ['物理握手速率 (Rx / Tx)', `${wc.rx_phy_mbps || '—'} / ${wc.tx_phy_mbps || '—'} Mbps (理论上限 ${wc.theoretical_goodput_mbps}M)`],
+        ['安全加密协议', wc.security],
+      ].map(([k, v]) => `<div class="kv-item"><span class="kv-k">${esc(k)}</span><span class="kv-v">${esc(v)}</span></div>`).join('')
+        : '<div style="color:var(--tx2)">当前主机未连接无线 Wi-Fi，下方为物理周边扫描结果。</div>';
+
+      document.getElementById('wifi-conflicts-box').innerHTML = rfConflicts.length
+        ? `<div style="font-size:12.5px;color:var(--err);font-weight:650;">⚡ 检测到 ${rfConflicts.length} 个无线同频/邻频强干扰：${rfConflicts.map(c => `${esc(c.interferer_ssid || '隐藏SSID')} (${esc(c.interferer_bssid)}, Ch${c.channel}, ${c.rssi_dbm}dBm, ${esc(c.conflict_type)})`).join('；')}</div>`
+        : '';
+
+      document.getElementById('tb-bss').innerHTML = bssList.map(b => `
+        <tr>
+          <td><strong>${esc(b.ssid || '<隐藏SSID>')}</strong></td>
+          <td class="mono">${esc(b.bssid)}</td>
+          <td>${esc(b.vendor || '—')}</td>
+          <td class="mono">Ch ${b.channel} (${b.width_mhz}MHz)</td>
+          <td class="mono" style="color:${b.rssi_dbm >= -55 ? 'var(--ok)' : (b.rssi_dbm >= -72 ? 'var(--warn)' : 'var(--tx3)')}">${b.rssi_dbm} dBm</td>
+          <td>${esc(b.security)}</td>
+          <td>${b.is_same_network ? '<span class="badge b-pass">同网AP</span>' : '邻网'}</td>
+        </tr>
+      `).join('');
+
+      // 5. Routes v4 & v6
+      const r4 = s.host.routes_v4 || [];
+      const r6 = s.host.routes_v6 || [];
+      document.getElementById('meta-routes').textContent = `IPv4 ${r4.length} 条 · IPv6 ${r6.length} 条`;
+      document.getElementById('tb-routes').innerHTML = [
+        ...r4.map(r => ({ fam: 'IPv4', ...r })),
+        ...r6.map(r => ({ fam: 'IPv6', ...r })),
+      ].map(r => `<tr>
+        <td><span class="badge b-info">${r.fam}</span></td>
+        <td class="mono"><strong>${esc(r.destination)}</strong></td>
+        <td class="mono">${esc(r.gateway || '直连链路')}</td>
+        <td class="mono">${esc(r.interface)}</td>
+        <td class="mono">${r.metric != null ? r.metric : '—'}</td>
+        <td>${esc(r.protocol || '—')}</td>
+      </tr>`).join('');
+
+      // 6. DNS Audits
+      const dnsList = p.dns_audits || [];
+      document.getElementById('meta-dns').textContent = `${dnsList.length} 台 DNS · 首选 ${dnsList[0] ? (dnsList[0].avg_ms != null ? dnsList[0].avg_ms + 'ms' : '超时') : '—'}`;
+      document.getElementById('tb-dns').innerHTML = dnsList.map(d => `
+        <tr>
+          <td class="mono">${esc(d.server)}</td>
+          <td>${d.source === 'SystemConfigured' ? '系统配置' : '公共基准'}</td>
+          <td class="mono">${d.avg_ms != null ? d.avg_ms + ' ms' : '<span style="color:var(--err)">不可达</span>'}</td>
+          <td class="mono">${d.max_ms != null ? d.max_ms + ' ms' : '—'}</td>
+          <td>${d.timeout_count}/${d.total_queries}</td>
+          <td>${d.aaaa_ok ? '✅' : '⚠️'}</td>
+          <td class="mono">${d.returns_fake_ip ? '⚠️ FakeIP ' : ''}${esc((d.resolved_sample_ips || []).slice(0,2).join(', '))}</td>
+        </tr>
+      `).join('');
+
+      // 7. NAT / Proxy / Kernel Stack Audit
+      const px = s.host.proxy || {};
+      const v6s = s.host.ipv6_sysctl || {};
+      const lh = p.lan_health || {};
+      document.getElementById('meta-stack').textContent = `NAT×${p.nat.nat_layers} · 代理进程 ${(px.active_proxy_processes || []).length} · 容器网桥 ${s.host.container_bridges}`;
+      document.getElementById('stack-audit-kv').innerHTML = [
+        ['系统内核 / 架构', `${s.host.os} ${s.host.kernel} (${s.host.arch})`],
+        ['NAT 层数 & CGNAT', `${p.nat.nat_layers} 层 | 光猫二次NAT=${p.nat.ont_is_routed_double_nat ? '是' : '否'} | CGNAT=${p.nat.isp_is_cgnat ? (p.nat.cgnat_hop_ip || '是') : '否'}`],
+        ['STUN 公网映射 / NAT类型', `${p.nat.stun_mapped_ip || '不可达'} (${p.nat.stun_nat_type})`],
+        ['Path MTU (v4 / v6)', `${p.pmtu.ipv4_pmtu || '未知'} B / ${p.pmtu.ipv6_pmtu || '未知'} B (黑洞风险=${p.pmtu.has_pmtud_blackhole_risk ? '是' : '否'})`],
+        ['活跃代理进程 & 本地端口', `${(px.active_proxy_processes || []).join(', ') || '无'} | 端口: ${(px.local_proxy_ports || []).join(', ') || '无'}`],
+        ['TUN / 系统 HTTP 代理状态', `TUN=${px.has_tun_hijack ? (px.tun_interfaces || []).join(',') : '关'} | 系统代理=${px.has_system_http_proxy ? px.system_proxy_endpoint : '关'} | 双开冲突=${px.dual_proxy_conflict ? '⚠️是' : '否'}`],
+        ['Docker 容器隔离网桥', `${s.host.container_bridges} 个`],
+        ['Linux IPv6 内核态', `forwarding=${v6s.forwarding_enabled ? '1' : '0'} | accept_ra=${v6s.primary_accept_ra != null ? v6s.primary_accept_ra : '—'} | 吞噬风险=${v6s.ra_swallowed_risk ? '⚠️是' : '否'}`],
+        ['局域网网关抖动尖峰 / AWDL', `尖峰=${lh.gateway_ping_jitter_spike_ms != null ? lh.gateway_ping_jitter_spike_ms + 'ms' : '—'} | AWDL毛刺=${lh.periodic_awdl_spike_detected ? '⚠️有' : '无'} | IP冲突=${(lh.duplicate_ip_macs || []).length}`],
+      ].map(([k, v]) => `<div class="kv-item"><span class="kv-k">${esc(k)}</span><span class="kv-v">${esc(v)}</span></div>`).join('');
+
+      document.getElementById('tb-history').innerHTML = (s.history || []).map(h => `
+        <tr>
+          <td>${esc(h.timestamp)}</td>
+          <td>${h.mode === 'deep' ? '🔥 深度' : '⚡ 快速'}</td>
+          <td class="mono"><strong>${h.health_score}</strong></td>
+          <td class="mono">${h.best_dl_mbps != null ? h.best_dl_mbps.toFixed(1) + ' M' : '—'}</td>
+          <td class="mono">${h.ul_mbps != null ? h.ul_mbps.toFixed(1) + ' M' : '—'}</td>
+          <td class="mono">${h.bloat_delta_ms != null ? '+' + h.bloat_delta_ms + ' ms' : '—'}</td>
+          <td>${h.issue_count}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function copyCurrentUrl() {
+      const url = window.location.href;
+      const tip = document.getElementById('copy-tip');
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(url);
+          tip.textContent = `已复制地址：${url} （手机连同一 Wi-Fi 打开即可测全屋各房间速度）`;
+          return;
+        }
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        tip.textContent = ok
+          ? `已复制地址：${url} （手机连同一 Wi-Fi 打开即可测全屋各房间速度）`
+          : `请手动复制地址到手机打开：${url}`;
+      } catch (_) {
+        tip.textContent = `请手动复制地址到手机打开：${url}`;
+      }
+    }
+
+    function pickRoom(el, name) {
+      document.querySelectorAll('.chip').forEach(c => c.classList.remove('sel'));
+      el.classList.add('sel');
+      document.getElementById('room-input').value = name;
+    }
+
+    async function measureDownMbps(durationMs, streams) {
+      const ctrl = new AbortController();
+      let bytes = 0;
+      const t0 = performance.now();
+      const timer = setTimeout(() => ctrl.abort(), durationMs);
+      const workers = Array.from({ length: streams }, async () => {
+        while (performance.now() - t0 < durationMs) {
+          try {
+            const r = await fetch('/api/lan-bench/down?mb=48&r=' + Math.random(), { signal: ctrl.signal, cache: 'no-store' });
+            const reader = r.body.getReader();
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              bytes += value.byteLength;
+            }
+          } catch (_) { break; }
+        }
+      });
+      await Promise.allSettled(workers);
+      clearTimeout(timer);
+      const sec = Math.max(0.1, (performance.now() - t0) / 1000);
+      return (bytes * 8) / sec / 1e6;
+    }
+
+    async function measureUpMbps(durationMs, streams) {
+      const ctrl = new AbortController();
+      const buf = new Uint8Array(512 * 1024);
+      let bytes = 0;
+      const t0 = performance.now();
+      const timer = setTimeout(() => ctrl.abort(), durationMs);
+      const workers = Array.from({ length: streams }, async () => {
+        while (performance.now() - t0 < durationMs) {
+          try {
+            const r = await fetch('/api/lan-bench/up?r=' + Math.random(), {
+              method: 'POST',
+              body: buf,
+              signal: ctrl.signal,
+              headers: { 'X-NetScope-CSRF': '1' }
+            });
+            if (r.ok) bytes += buf.byteLength;
+          } catch (_) { break; }
+        }
+      });
+      await Promise.allSettled(workers);
+      clearTimeout(timer);
+      const sec = Math.max(0.1, (performance.now() - t0) / 1000);
+      return (bytes * 8) / sec / 1e6;
+    }
+
+    async function runRoomSpeedtest() {
+      const btn = document.getElementById('btn-room-run');
+      const st = document.getElementById('room-status');
+      const room = document.getElementById('room-input').value.trim() || '未命名位置';
+      btn.disabled = true;
+      try {
+        st.textContent = '① 测量空口延迟与抖动…';
+        const rtts = [];
+        for (let i = 0; i < 12; i++) {
+          const t0 = performance.now();
+          await fetch('/api/lan-bench/ping?i=' + i, { cache: 'no-store' });
+          rtts.push(performance.now() - t0);
+        }
+        const avgPing = rtts.reduce((a, b) => a + b, 0) / rtts.length;
+        const jitter = rtts.reduce((a, b) => a + Math.abs(b - avgPing), 0) / rtts.length;
+        document.getElementById('rm-ping').textContent = `${avgPing.toFixed(1)} / ${jitter.toFixed(1)}`;
+
+        st.textContent = '② 压测局域网下行极限…';
+        const dl = await measureDownMbps(3000, 4);
+        document.getElementById('rm-dl').textContent = dl.toFixed(1);
+
+        st.textContent = '③ 压测局域网上行极限…';
+        const ul = await measureUpMbps(3000, 4);
+        document.getElementById('rm-ul').textContent = ul.toFixed(1);
+
+        st.textContent = '④ 压测双向同时并发 (检验半双工饥饿)…';
+        const [bdl, bul] = await Promise.all([measureDownMbps(2500, 2), measureUpMbps(2500, 2)]);
+        const sym = Math.min(bdl, bul) / Math.max(bdl, bul, 0.1);
+        document.getElementById('rm-bidir').textContent = `${(bdl + bul).toFixed(0)}M`;
+        document.getElementById('rm-sym').textContent = `↓${bdl.toFixed(0)} + ↑${bul.toFixed(0)} (对称比 ${(sym * 100).toFixed(0)}%)`;
+
+        st.textContent = '✅ 已保存至全屋排行榜！';
+        const saveResp = await fetch('/api/rooms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-NetScope-CSRF': '1' },
+          body: JSON.stringify({
+            room_name: room,
+            user_agent_hint: navigator.platform || 'Browser',
+            dl_mbps: Number(dl.toFixed(1)),
+            ul_mbps: Number(ul.toFixed(1)),
+            bidir_dl_mbps: Number(bdl.toFixed(1)),
+            bidir_ul_mbps: Number(bul.toFixed(1)),
+            bidir_symmetry_ratio: Number(sym.toFixed(2)),
+            ping_avg_ms: Number(avgPing.toFixed(2)),
+            ping_jitter_ms: Number(jitter.toFixed(2))
+          })
+        });
+        if (saveResp.ok) renderRooms(await saveResp.json());
+      } catch (e) {
+        st.textContent = '⚠️ 测速中断，请确认页面连接未断开后重试';
+      } finally { btn.disabled = false; }
+    }
+
+    function renderRooms(list) {
+      document.getElementById('tb-rooms').innerHTML = list.map(r => `
+        <tr>
+          <td>${esc(r.timestamp)}</td>
+          <td><strong>${esc(r.room_name)}</strong></td>
+          <td class="mono">${esc(r.client_ip)} <small style="color:var(--tx2)">(${esc(r.user_agent_hint)})</small></td>
+          <td class="mono" style="color:var(--ok);font-weight:600">${r.dl_mbps}</td>
+          <td class="mono" style="color:var(--pri);font-weight:600">${r.ul_mbps}</td>
+          <td class="mono">${r.bidir_dl_mbps} + ${r.bidir_ul_mbps} Mbps</td>
+          <td class="mono" style="color:${r.bidir_symmetry_ratio < 0.2 ? 'var(--err)' : 'var(--tx)'}">${Math.round(r.bidir_symmetry_ratio * 100)}%</td>
+          <td class="mono">${r.ping_avg_ms} / ${r.ping_jitter_ms} ms</td>
+        </tr>
+      `).join('');
+    }
+
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    setUiMode(uiMode);
+    loadSnapshot();
+  </script>
+</body>
+</html>
